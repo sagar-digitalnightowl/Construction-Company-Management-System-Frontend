@@ -20,3 +20,4 @@ export * from "./workReportApi";
 export * from "./bankApi";
 export * from "./notificationApi";
 export * from "./chatApi";
+export * from "./searchApi";
