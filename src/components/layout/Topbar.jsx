@@ -1,14 +1,14 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 // 1. Added ChevronDown to the imports
-import { Bell, LogOut, Moon, Search, Sun, UserCog, Menu, ChevronDown } from "lucide-react";
+import { Bell, LogOut, Moon, Sun, UserCog, Menu, ChevronDown } from "lucide-react";
 import {
 	DropdownMenu, DropdownMenuTrigger, DropdownMenuContent,
 	DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { GlobalSearchBar } from "@/components/search/GlobalSearchBar";
 import { Badge } from "@/components/ui/badge";
 import { useAuthStore, useThemeStore } from "@/store/authStore";
 import { ROLES } from "@/data/permissions";
@@ -52,14 +52,7 @@ export function Topbar({ onMenuClick }) {
 				<Menu className="h-5 w-5" />
 			</Button>
 
-			<div className="relative max-w-xl flex-1">
-				<Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-				<Input
-					data-testid="topbar-search"
-					placeholder="Search projects, vendors, POs, documents…"
-					className="rounded-md border-border/50 bg-muted/30 pl-9 transition-colors focus-visible:bg-card focus-visible:border-primary"
-				/>
-			</div>
+			<GlobalSearchBar />
 
 			<div className="flex items-center gap-2">
 				<Button data-testid="theme-toggle" variant="ghost" size="icon" onClick={toggle} aria-label="Toggle theme" className="rounded-md hover:bg-accent/10">
