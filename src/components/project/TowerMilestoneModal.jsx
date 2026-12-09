@@ -83,11 +83,21 @@ export function TowerMilestoneModal({
 
 		setLoading(true);
 		try {
+			// The API rejects empty optional fields (notes "", expectedCompletionDate ""),
+			// so send them only when they have a value
+			const payload = {
+				isCompleted: formData.isCompleted,
+				progress: formData.progress,
+			};
+			if (formData.notes?.trim()) payload.notes = formData.notes.trim();
+			if (formData.expectedCompletionDate) {
+				payload.expectedCompletionDate = formData.expectedCompletionDate;
+			}
 			await markTowerMilestoneComplete(
 				projectId,
 				towerName,
 				milestone._id,
-				formData,
+				payload,
 			);
 			onSuccess?.();
 			onOpenChange(false);

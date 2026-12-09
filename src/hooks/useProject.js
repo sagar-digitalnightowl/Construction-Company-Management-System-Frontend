@@ -647,8 +647,11 @@ export const useProject = () => {
 			try {
 				const res = await projectApi.addMilestone(id, data);
 				if (res.data.success) {
-					await fetchProject(id, false);
+					// Show the new milestone right away, then re-sync with the server in the background
+					const created = res.data.data;
+					if (created) setMilestones((prev) => [...prev, created]);
 					toast.success("Milestone added");
+					fetchProject(id, false).catch(() => {});
 					return true;
 				}
 			} catch (err) {
