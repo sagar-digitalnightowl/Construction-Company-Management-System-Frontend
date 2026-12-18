@@ -1,86 +1,103 @@
 import api from "./axios";
 
 export const financeApi = {
-	// ==================== REMINDER HISTORY ====================
-	getBookingReminderHistory: (bookingId, params) =>
-		api.get(`/finance/booking/${bookingId}/reminder-history`, { params }),
-	getInstallmentReminderHistory: (installmentId) =>
-		api.get(`/finance/installment/${installmentId}/reminder-history`),
+        // ==================== REMINDER HISTORY ====================
+        getBookingReminderHistory: (bookingId, params) =>
+                api.get(`/finance/booking/${bookingId}/reminder-history`, { params }),
+        getInstallmentReminderHistory: (installmentId) =>
+                api.get(`/finance/installment/${installmentId}/reminder-history`),
 
-	// 1. Finance Dashboard
-	getDashboard: (params) => api.get("/finance/dashboard", { params }),
+        // 1. Finance Dashboard
+        getDashboard: (params) => api.get("/finance/dashboard", { params }),
 
-	exportDashboard: (params = {}) =>
-		api.get("/finance/dashboard/export", {
-			params,
-			responseType: "blob",
-		}),
+        exportDashboard: (params = {}) =>
+                api.get("/finance/dashboard/export", {
+                        params,
+                        responseType: "blob",
+                }),
 
-	// 🔥 NEW: Fetch single project finance details with GST
-	getProjectDetails: (projectId) => api.get(`/finance/project/${projectId}`),
+        // 🔥 NEW: Fetch single project finance details with GST
+        getProjectDetails: (projectId) => api.get(`/finance/project/${projectId}`),
 
-	// 2. Project Milestones
-	getProjectMilestones: (projectId) =>
-		api.get(`/finance/project/${projectId}/milestones`),
+        // 2. Project Milestones
+        //    v2.9.25: towerName optional — diya to US TOWER ke 13 milestones,
+        //    na diya to legacy project-level status
+        getProjectMilestones: (projectId, towerName) =>
+                api.get(`/finance/project/${projectId}/milestones`, {
+                        params: towerName ? { towerName } : {},
+                }),
 
-	// 3. Mark Milestone Completed
-	markMilestone: (projectId, data) =>
-		api.post(`/finance/project/${projectId}/milestone`, data),
+        // 3. Mark Milestone Completed
+        //    v2.9.25: data me towerName bhejo to tower-wise mark hoga
+        //    (reminders sirf us tower ke buyers ko jaayenge)
+        markMilestone: (projectId, data) =>
+                api.post(`/finance/project/${projectId}/milestone`, data),
 
-	// 4. Manual Normal Reminder
-	sendManualReminder: (bookingId, data) =>
-		api.post(`/finance/booking/${bookingId}/reminder`, data),
+        // 🆕 3b. Unmark Milestone (galti se mark ho gaya ho to wapas pending)
+        //    data: { milestone, towerName?, }
+        unmarkMilestone: (projectId, data) =>
+                api.post(`/finance/project/${projectId}/milestone/unmark`, data),
 
-	// 5. Manual Penalty Reminder
-	sendManualPenaltyReminder: (bookingId, data) =>
-		api.post(`/finance/booking/${bookingId}/penalty-reminder`, data),
+        // 🆕 3c. Milestone TOWERS dropdown (Finance > Milestones tab)
+        //    Project select karne ke baad tower dropdown isi se bharega.
+        //    Har tower ke saath completedMilestones/total (x/13) milta hai.
+        getMilestoneTowers: (projectId) =>
+                api.get(`/finance/project/${projectId}/milestone-towers`),
 
-	// 6. All Bookings
-	getAllBookings: (params) => api.get("/finance/bookings", { params }),
+        // 4. Manual Normal Reminder
+        sendManualReminder: (bookingId, data) =>
+                api.post(`/finance/booking/${bookingId}/reminder`, data),
 
-	// 7. Reminder Logs
-	getReminderLogs: (params) => api.get("/finance/reminders", { params }),
+        // 5. Manual Penalty Reminder
+        sendManualPenaltyReminder: (bookingId, data) =>
+                api.post(`/finance/booking/${bookingId}/penalty-reminder`, data),
 
-	// Payroll APIs
-	getPendingPayrollApprovals: (params) =>
-		api.get("/finance/payroll/pending", { params }),
+        // 6. All Bookings
+        getAllBookings: (params) => api.get("/finance/bookings", { params }),
 
-	getAllPayrollBatches: (params) => api.get("/finance/payroll", { params }),
+        // 7. Reminder Logs
+        getReminderLogs: (params) => api.get("/finance/reminders", { params }),
 
-	getPayrollBatchById: (id) => api.get(`/finance/payroll/${id}`),
+        // Payroll APIs
+        getPendingPayrollApprovals: (params) =>
+                api.get("/finance/payroll/pending", { params }),
 
-	acknowledgeReceipt: (id) =>
-		api.put(`/finance/payroll/${id}/acknowledge-receipt`),
+        getAllPayrollBatches: (params) => api.get("/finance/payroll", { params }),
 
-	approvePayrollBatch: (id) => api.put(`/finance/payroll/${id}/approve`),
+        getPayrollBatchById: (id) => api.get(`/finance/payroll/${id}`),
 
-	rejectPayrollBatch: (id, data) =>
-		api.put(`/finance/payroll/${id}/reject`, data),
+        acknowledgeReceipt: (id) =>
+                api.put(`/finance/payroll/${id}/acknowledge-receipt`),
 
-	sendPayrollToBank: (id, data) =>
-		api.put(`/finance/payroll/${id}/send-to-bank`, data),
+        approvePayrollBatch: (id) => api.put(`/finance/payroll/${id}/approve`),
 
-	markPayrollBankProcessed: (id, data) =>
-		api.put(`/finance/payroll/${id}/bank-processed`, data),
+        rejectPayrollBatch: (id, data) =>
+                api.put(`/finance/payroll/${id}/reject`, data),
 
-	// WhatsApp Reminder APIs
-	getDueInstallments: (params) =>
-		api.get("/finance/installments/due", { params }),
-	sendWhatsAppReminders: (data) =>
-		api.post("/finance/reminders/whatsapp/send", data),
+        sendPayrollToBank: (id, data) =>
+                api.put(`/finance/payroll/${id}/send-to-bank`, data),
 
-	// =========================
-	// EXPENSE REPORTING
-	// =========================
+        markPayrollBankProcessed: (id, data) =>
+                api.put(`/finance/payroll/${id}/bank-processed`, data),
 
-	getExpenseSummary: (params = {}) =>
-		api.get("/finance/expenses/summary", {
-			params,
-		}),
+        // WhatsApp Reminder APIs
+        getDueInstallments: (params) =>
+                api.get("/finance/installments/due", { params }),
+        sendWhatsAppReminders: (data) =>
+                api.post("/finance/reminders/whatsapp/send", data),
 
-	getProjectExpenseReport: (projectId) =>
-		api.get(`/finance/expenses/project/${projectId}`),
+        // =========================
+        // EXPENSE REPORTING
+        // =========================
 
-	getEmployeeExpenseReport: (employeeId, params = {}) =>
-		api.get(`/finance/expenses/employee/${employeeId}`, { params }),
+        getExpenseSummary: (params = {}) =>
+                api.get("/finance/expenses/summary", {
+                        params,
+                }),
+
+        getProjectExpenseReport: (projectId) =>
+                api.get(`/finance/expenses/project/${projectId}`),
+
+        getEmployeeExpenseReport: (employeeId, params = {}) =>
+                api.get(`/finance/expenses/employee/${employeeId}`, { params }),
 };

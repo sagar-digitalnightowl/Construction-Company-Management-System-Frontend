@@ -59,7 +59,6 @@ export default function ProjectDetail() {
     fetchProject,
     updateProgress,
     updatePhase,
-    addMilestone,
     addBOQItem,
     addComment,
     addRisk,
@@ -195,8 +194,11 @@ export default function ProjectDetail() {
           <TabsContent value="towers">
             <TowersTab projectId={project._id} />
           </TabsContent>
+          {/* 🆕 v2.9.25: Milestones tab ab READ-ONLY tower-wise view hai —
+              project se milestone ADD remove ho gaya hai. Milestones tower
+              ke saath auto-attach hote hain; marking Finance tab se hoti hai. */}
           <TabsContent value="milestones">
-            <MilestonesTab project={project} milestones={milestones} canEdit={canEdit} onAddMilestone={addMilestone} />
+            <MilestonesTab project={project} />
           </TabsContent>
           <TabsContent value="boq">
             <BOQTab boq={boq} canEdit={canEdit} onAddBOQItem={(data) => addBOQItem(project._id, data)} />

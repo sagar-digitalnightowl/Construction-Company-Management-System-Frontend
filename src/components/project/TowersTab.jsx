@@ -29,11 +29,14 @@ import {
   Building2,
   Layers,
   Home,
+  Flag,
 } from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
 import { canMutate } from "@/data/permissions";
 import { Pencil, Trash2 } from "lucide-react";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
+import { projectApi } from "@/api";
+import { toast } from "sonner";
 
 const FACING_OPTIONS = [
   { value: "East", label: "East" },
@@ -712,6 +715,37 @@ export function TowersTab({ projectId }) {
     }
   }, [projectId, fetchTowers]);
 
+  // 🆕 v2.9.25: Tower-wise milestone progress (har tower ke 13 fixed
+  // milestones — tower add hote hi automatically attach ho jaate hain).
+  // Ye sirf progress badge dikhata hai; marking Finance > Milestones se hoti hai.
+  const [milestoneTrackers, setMilestoneTrackers] = useState(null);
+
+  const fetchMilestoneTrackers = async (showToast = false) => {
+    if (!projectId) return;
+    try {
+      const res = await projectApi.getTowerMilestoneTrackers(projectId);
+      if (res.data?.success) {
+        const byTower = {};
+        (res.data.data?.towers || []).forEach((t) => {
+          byTower[String(t.towerName || "").toLowerCase().trim()] = t;
+        });
+        setMilestoneTrackers(byTower);
+        if (showToast) {
+          toast.success(
+            "Tower added — 13 fixed milestones automatically attached",
+          );
+        }
+      }
+    } catch {
+      // silent — badge optional hai, tower list fail nahi honi chahiye
+    }
+  };
+
+  useEffect(() => {
+    fetchMilestoneTrackers();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [projectId]);
+
   const towers = towersData.towers || [];
   const totalTowers = towersData.totalTowers || 0;
   const totalFloors = towers.reduce(
@@ -725,7 +759,12 @@ export function TowersTab({ projectId }) {
   );
 
   const handleCreateTower = async (towerData) => {
-    await addTower(projectId, towerData);
+    const ok = await addTower(projectId, towerData);
+    if (ok) {
+      // 🆕 v2.9.25: naya tower ban gaya — backend ne uske saath 13 fixed
+      // milestones auto-attach kar diye. Tracker badge refresh karo.
+      await fetchMilestoneTrackers(true);
+    }
     setAddTowerOpen(false);
   };
 
@@ -889,10 +928,44 @@ export function TowersTab({ projectId }) {
                 return (
                   <Card key={tower.towerName} className="border">
                     <CardContent className="p-4 space-y-3">
-                      <div className="flex justify-between items-center">
-                        <h3 className="font-semibold text-lg">
-                          {tower.towerName}
-                        </h3>
+                      <div className="flex justify-between items-center gap-3">
+                        <div className="flex items-center gap-2 min-w-0 flex-wrap">
+                          <h3 className="font-semibold text-lg truncate">
+                            {tower.towerName}
+                          </h3>
+                          {/* 🆕 v2.9.25: Milestone progress badge — har tower
+                              ke saath 13 fixed milestones auto-attached hain */}
+                          {milestoneTrackers &&
+                            milestoneTrackers[
+                              String(tower.towerName || "")
+                                .toLowerCase()
+                                .trim()
+                            ] && (() => {
+                              const mt =
+                                milestoneTrackers[
+                                  String(tower.towerName || "")
+                                    .toLowerCase()
+                                    .trim()
+                                ];
+                              const done = mt.completedMilestones || 0;
+                              const total = mt.totalMilestones || 13;
+                              return (
+                                <Badge
+                                  variant="outline"
+                                  className={`text-xs shrink-0 gap-1 ${
+                                    done === total
+                                      ? "border-green-300 bg-green-50 text-green-700"
+                                      : done > 0
+                                        ? "border-amber-300 bg-amber-50 text-amber-700"
+                                        : "border-muted bg-muted text-muted-foreground"
+                                  }`}
+                                >
+                                  <Flag className="h-3 w-3" />
+                                  Milestones {done}/{total}
+                                </Badge>
+                              );
+                            })()}
+                        </div>
                         {canEdit && (
                           <Button
                             size="sm"
