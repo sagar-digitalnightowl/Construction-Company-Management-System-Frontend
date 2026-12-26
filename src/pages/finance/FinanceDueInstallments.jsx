@@ -62,6 +62,24 @@ export function FinanceDueInstallments() {
         const [historyBookingId, setHistoryBookingId] = useState(null);
         const [historyType, setHistoryType] = useState("booking");
 
+        // 🆕 v2.9.30: row ka "Send WhatsApp" button single installment ke liye
+        const [singleSendIds, setSingleSendIds] = useState([]);
+        // 🆕 v2.9.30: "both" = earlier pending + selected dono | "selected" = sirf selected
+        const [sendScope, setSendScope] = useState("both");
+
+        // Dialog kis IDs ke liye khula hai — row button se aaya to single, warna checkbox selection
+        const activeSendIds = singleSendIds.length > 0 ? singleSendIds : selectedIds;
+
+        // Preview se jo OK nikle, unme se final send list banti hai
+        const okPreviewItems = previewData.filter((p) => p?.ok);
+        const primaryOkIds = okPreviewItems.filter((p) => !p.autoIncluded).map((p) => p.installmentId);
+        const autoOkIds = okPreviewItems.filter((p) => p.autoIncluded).map((p) => p.installmentId);
+        const finalSendIds =
+                sendScope === "both" ? [...primaryOkIds, ...autoOkIds] : primaryOkIds;
+        const hasEarlierPending =
+                okPreviewItems.some((p) => !p.autoIncluded && (p.arrearsSummary?.earlierPending || 0) > 0) ||
+                autoOkIds.length > 0;
+
         const openBookingHistory = async (bookingId) => {
                 if (!bookingId) {
                         toast.error("Booking reference not found for this installment.");
@@ -195,16 +213,42 @@ export function FinanceDueInstallments() {
                 // 🆕 v2.9.29: har baar compose step se start + purana preview clear
                 setDialogStage("compose");
                 setPreviewData([]);
+                setSendScope("both");
                 setIsDialogOpen(true);
+        };
+
+        // 🆕 v2.9.30: row ka "Send WhatsApp" button — SIRF is installment ke liye dialog
+        const handleSendOne = (installmentId) => {
+                if (!installmentId) {
+                        toast.error("Installment not found.");
+                        return;
+                }
+                setSingleSendIds([installmentId]);
+                setDialogStage("compose");
+                setPreviewData([]);
+                setSendScope("both");
+                setIsDialogOpen(true);
+        };
+
+        // Dialog band hone par sab reset (row button / checkbox dono ke liye)
+        const handleDialogOpenChange = (open) => {
+                setIsDialogOpen(open);
+                if (!open) {
+                        setSingleSendIds([]);
+                        setSendScope("both");
+                        setDialogStage("compose");
+                        setPreviewData([]);
+                }
         };
 
         // 🆕 v2.9.29: bhejne se PEHLE preview — backend se har customer ka exact message
         // (amount arrears ke saath, milestone tracker se). Kuch send nahi hota.
+        // 🆕 v2.9.30: row button se aaya to sirf wahi installment, warna checkbox selection
         const handlePreview = async () => {
                 setPreviewLoading(true);
                 try {
                         const res = await financeApi.previewWhatsAppReminders({
-                                installmentIds: selectedIds,
+                                installmentIds: activeSendIds,
                                 language: selectedLanguage,
                         });
                         setPreviewData(res.data?.data || []);
@@ -219,7 +263,11 @@ export function FinanceDueInstallments() {
         };
 
         const handleConfirmSend = async () => {
-                const success = await sendWhatsAppReminders(selectedIds, selectedLanguage, {
+                // 🆕 v2.9.30: "both" choose kiya to earlier pending ke reminders bhi
+                // final list me hain; "selected" to sirf selected wale
+                const idsToSend = finalSendIds.length > 0 ? finalSendIds : activeSendIds;
+
+                const success = await sendWhatsAppReminders(idsToSend, selectedLanguage, {
                         page: currentPage,
                         limit: 10,
                         dueDate: dueDateFilter || undefined,
@@ -231,6 +279,8 @@ export function FinanceDueInstallments() {
 
                 if (success) {
                         setSelectedIds([]);
+                        setSingleSendIds([]);
+                        setSendScope("both");
                         setIsDialogOpen(false);
                         setSelectedLanguage("en");
                         setDialogStage("compose");
@@ -404,6 +454,7 @@ export function FinanceDueInstallments() {
                                 handleSelectOne={handleSelectOne}
                                 openBookingHistory={openBookingHistory}
                                 openInstallmentHistory={openInstallmentHistory}
+                                onSendOne={handleSendOne}
                                 formatINR={formatINR}
                                 formatDate={formatDate}
                         />
@@ -440,8 +491,8 @@ export function FinanceDueInstallments() {
 
                         <BulkWhatsAppDialog
                                 isDialogOpen={isDialogOpen}
-                                setIsDialogOpen={setIsDialogOpen}
-                                selectedIds={selectedIds}
+                                setIsDialogOpen={handleDialogOpenChange}
+                                selectedIds={activeSendIds}
                                 selectedLanguage={selectedLanguage}
                                 setSelectedLanguage={setSelectedLanguage}
                                 handleConfirmSend={handleConfirmSend}
@@ -451,6 +502,12 @@ export function FinanceDueInstallments() {
                                 previewData={previewData}
                                 previewLoading={previewLoading}
                                 onPreview={handlePreview}
+                                // 🆕 v2.9.30: both / only-selected choice
+                                sendScope={sendScope}
+                                setSendScope={setSendScope}
+                                hasEarlierPending={hasEarlierPending}
+                                autoIncludedCount={autoOkIds.length}
+                                finalSendCount={finalSendIds.length}
                         />
 
                         <ReminderHistoryModal
