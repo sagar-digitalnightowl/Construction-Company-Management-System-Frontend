@@ -32,6 +32,7 @@ import { toast } from "sonner";
 import { Info, Loader2 } from "lucide-react";
 import { MilestoneTable } from "./FinanceMilestones/MilestoneTable";
 import { MarkMilestoneDialog } from "./FinanceMilestones/MarkMilestoneDialog";
+import { ALL_MILESTONES } from "./FinanceMilestones/allMilestones";
 
 export function FinanceMilestones() {
         const navigate = useNavigate();
@@ -158,8 +159,18 @@ export function FinanceMilestones() {
         // Pending milestones only — already-completed ko backend 400 deta hai
         const pendingMilestones = milestones.filter((m) => !m.completed);
 
+        // 🆕 v2.9.29: SEQUENTIAL marking — sirf FIRST pending milestone (fixed order
+        // me) mark ho sakta hai. "Within 30 days of Booking" complete na ho to
+        // Plinth Work locked rahega, phir slab-wise aage unlock hota jayega.
+        const nextMilestoneName =
+                ALL_MILESTONES.find(
+                        (name) =>
+                                !milestones.find((m) => m.milestone === name)
+                                        ?.completed,
+                ) || null;
+
         const handleMark = async () => {
-                if (!selectedTower) return toast.error("Pehle tower select karo");
+                if (!selectedTower) return toast.error("Please select a tower first");
                 if (!markMilestoneName) return;
                 const reminders = await markMilestone(selectedProject, {
                         milestone: markMilestoneName,
@@ -168,10 +179,16 @@ export function FinanceMilestones() {
                 });
                 setMarkOpen(false);
                 setMarkMilestoneName("");
-                // Reminder warning (agar kuch reminders fail hue ho)
-                if (reminders && (reminders.failed > 0 || reminders.error)) {
+                // v2.9.25.4: backend now sends reminders in the BACKGROUND (fixes the
+                // 45 s timeout) — the response confirms the queue; per-buyer delivery
+                // results appear in the Reminder Logs.
+                if (reminders?.queued) {
+                        toast.info(
+                                "Payment reminders are being sent to buyers in the background — see the Reminder Logs for delivery results",
+                        );
+                } else if (reminders && (reminders.failed > 0 || reminders.error)) {
                         toast.warning(
-                                "Milestone marked, lekin kuch reminders nahi ja paye — Reminder Logs check karo",
+                                "Milestone marked, but some reminders could not be sent — check the Reminder Logs",
                         );
                 }
         };
@@ -208,11 +225,16 @@ export function FinanceMilestones() {
                         <div className="flex items-start gap-2 rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800 dark:border-blue-900 dark:bg-blue-950 dark:text-blue-300">
                                 <Info className="h-4 w-4 mt-0.5 shrink-0" />
                                 <p className="text-xs leading-relaxed">
-    <b>New Flow:</b> Select a project → Select a tower → View the
-    13 predefined milestones for that tower → Mark / Unmark milestones
-    directly from there. Each tower has its own separate milestones.
-    Marking a milestone in one tower will not affect any other tower.
-</p>
+                                        <b>New flow:</b> Select a project → Select a
+                                        tower → its 13 fixed milestones will appear →
+                                        Mark / Unmark from here. Each tower has its
+                                        own milestones — marking one tower does not
+                                        affect another tower.
+                                        <b className="block mt-1">Sequential order:</b> Milestones
+                                        must be marked in order — the next milestone unlocks only
+                                        after the previous one is completed (starts at
+                                        "Within 30 days of Booking").
+                                </p>
                         </div>
 
                         <div className="flex flex-col gap-4 rounded-xl border bg-card p-4 shadow-sm sm:flex-row sm:items-end sm:justify-between">
@@ -267,11 +289,11 @@ export function FinanceMilestones() {
                                                         <SelectValue
                                                                 placeholder={
                                                                         !selectedProject
-                                                                                ? "Pehle project select karo"
+                                                                                ? "Select a project first"
                                                                                 : towersLoading
                                                                                   ? "Loading towers..."
                                                                                   : towers.length === 0
-                                                                                    ? "Is project me koi tower nahi"
+                                                                                    ? "No towers in this project"
                                                                                     : "Choose a tower"
                                                                 }
                                                         />
@@ -346,6 +368,7 @@ export function FinanceMilestones() {
                                         milestones={milestones}
                                         formatDate={formatDate}
                                         loading={loading}
+                                        nextMilestoneName={nextMilestoneName}
                                         onMark={(name) => {
                                                 setMarkMilestoneName(name);
                                                 setMarkCompletedAt(
@@ -365,19 +388,18 @@ export function FinanceMilestones() {
                                         {towers.length === 0 ? (
                                                 <>
                                                         <p className="text-sm font-medium">
-                                                                Is project me koi tower nahi hai
+                                                                No towers in this project yet
                                                         </p>
                                                         <p className="text-xs text-muted-foreground">
-                                                                Project ke Tower tab me ja kar tower
-                                                                add karo — tower add hote hi uske 13
-                                                                milestones automatically ban jaate
-                                                                hain.
+                                                                Go to the project's Tower tab and add a
+                                                                tower — its 13 milestones are created
+                                                                automatically as soon as the tower is added.
                                                         </p>
                                         </>
                                         ) : (
                                                 <p className="text-sm font-medium">
-                                                        Tower select karo — uske milestones yahan
-                                                        dikhenge
+                                                        Select a tower — its milestones will
+                                                        appear here
                                                 </p>
                                         )}
                                 </div>
@@ -401,7 +423,16 @@ export function FinanceMilestones() {
                                 loading={loading}
                                 projectName={selectedProjectName}
                                 towerName={selectedTower}
-                                pendingMilestones={pendingMilestones}
+                                // 🆕 v2.9.29: dialog me sirf NEXT markable milestone dikhao
+                                pendingMilestones={
+                                        nextMilestoneName
+                                                ? pendingMilestones.filter(
+                                                          (m) =>
+                                                                  m.milestone ===
+                                                                  nextMilestoneName,
+                                                  )
+                                                : []
+                                }
                         />
                 </div>
         );

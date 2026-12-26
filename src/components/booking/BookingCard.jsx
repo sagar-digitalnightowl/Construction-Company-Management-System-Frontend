@@ -38,7 +38,17 @@ export function BookingCard({ booking, onClick, onEdit, onDelete }) {
 							{booking.projectId?.name}
 						</p>
 					</div>
-					<BookingStatusBadge status={booking.status} />
+					<div className="flex flex-col items-end gap-1">
+						{booking.customerType && (
+							<span
+								className="inline-flex items-center rounded bg-violet-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-violet-700 ring-1 ring-inset ring-violet-700/20"
+								title="Customer Type"
+							>
+								{booking.customerType}
+							</span>
+						)}
+						<BookingStatusBadge status={booking.status} />
+					</div>
 				</div>
 
 				{/* ---- Professional Financial Summary Box ---- */}

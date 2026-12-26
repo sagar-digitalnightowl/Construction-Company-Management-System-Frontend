@@ -50,7 +50,7 @@ export function MarkMilestoneDialog({
                                 <div className="grid gap-5 py-4">
                                         <div className="grid gap-2.5">
                                                 <Label htmlFor="milestone-select" className="text-sm font-medium text-foreground/90">
-                                                        Milestone (pending only)
+                                                        Milestone (next in sequence)
                                                 </Label>
                                                 <Select
                                                         value={markMilestoneName}
@@ -60,7 +60,7 @@ export function MarkMilestoneDialog({
                                                                 <SelectValue
                                                                         placeholder={
                                                                                 pendingMilestones.length === 0
-                                                                                        ? "Sab milestones completed hain"
+                                                                                        ? "All milestones are completed"
                                                                                         : "Select milestone"
                                                                         }
                                                                 />
@@ -75,11 +75,19 @@ export function MarkMilestoneDialog({
                                                 </Select>
                                                 {pendingMilestones.length === 0 && (
                                                         <p className="text-xs text-muted-foreground">
-                                                                Is tower ke sab 13 milestones already completed
-                                                                hain. Kisi ko wapas pending karne ke liye table
-                                                                me Unmark button use karo.
+                                                                All 13 milestones of this tower are
+                                                                already completed. Use the Unmark
+                                                                button in the table to set one back
+                                                                to pending.
                                                         </p>
                                                 )}
+                                                {/* 🆕 v2.9.29: sequential rule note */}
+                                                <p className="text-xs text-muted-foreground">
+                                                        Milestones are marked in order — the next
+                                                        milestone unlocks only after the previous one
+                                                        is completed (starts at "Within 30 days of
+                                                        Booking").
+                                                </p>
                                         </div>
 
                                         <div className="grid gap-2.5">

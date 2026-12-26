@@ -48,11 +48,7 @@ function TowerMilestoneCard({ tower }) {
               </Badge>
             )}
           </div>
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => setExpanded((p) => !p)}
-          >
+          <Button size="sm" variant="ghost" onClick={() => setExpanded((p) => !p)}>
             {expanded ? (
               <ChevronDown className="h-4 w-4" />
             ) : (
@@ -77,10 +73,7 @@ function TowerMilestoneCard({ tower }) {
         {expanded && (
           <div className="space-y-1.5 border-t pt-3">
             {(tower.milestones || []).map((m) => (
-              <div
-                key={m.milestone}
-                className="flex items-center justify-between gap-2 text-sm"
-              >
+              <div key={m.milestone} className="flex items-center justify-between gap-2 text-sm">
                 <span className="flex items-center gap-2 min-w-0">
                   {m.completed ? (
                     <CheckCircle2 className="h-4 w-4 text-green-600 shrink-0" />
@@ -110,7 +103,6 @@ function TowerMilestoneCard({ tower }) {
     </Card>
   );
 }
-
 export function MilestonesTab({ project }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -150,7 +142,6 @@ export function MilestonesTab({ project }) {
       </div>
     );
   }
-
   const towers = data?.towers || [];
   const legacyMilestones = data?.legacyMilestones || [];
 

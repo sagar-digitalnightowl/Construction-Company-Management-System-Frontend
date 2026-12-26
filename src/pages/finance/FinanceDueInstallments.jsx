@@ -1,9 +1,17 @@
 import React, { useEffect, useState } from "react";
 import { useFinance } from "@/hooks/useFinance";
+import { projectApi, financeApi } from "@/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
+import {
+        Select,
+        SelectContent,
+        SelectItem,
+        SelectTrigger,
+        SelectValue,
+} from "@/components/ui/select";
 import { formatINR, formatDate } from "@/lib/helpers";
 import { Calendar, ChevronLeft, ChevronRight, Loader2, MessageCircle, Search } from "lucide-react";
 import { ReminderHistoryModal } from "@/components/finance/ReminderHistoryModal";
@@ -14,263 +22,452 @@ import { BulkWhatsAppDialog } from "./FinanceDueInstallments/BulkWhatsAppDialog"
 import { ExportButtons } from "@/components/common/ExportButtons";
 
 export function FinanceDueInstallments() {
-	const {
-		dueInstallments,
-		duePagination,
-		fetchDueInstallments,
-		sendWhatsAppReminders,
-		loading,
-		reminderHistory,
-		reminderHistoryLoading,
-		reminderHistoryPagination,
-		fetchBookingReminderHistory,
-		fetchInstallmentReminderHistory,
-		clearReminderHistory,
-	} = useFinance();
+        const {
+                dueInstallments,
+                duePagination,
+                fetchDueInstallments,
+                sendWhatsAppReminders,
+                loading,
+                reminderHistory,
+                reminderHistoryLoading,
+                reminderHistoryPagination,
+                fetchBookingReminderHistory,
+                fetchInstallmentReminderHistory,
+                clearReminderHistory,
+        } = useFinance();
 
-	const [currentPage, setCurrentPage] = useState(1);
-	const [dueDateFilter, setDueDateFilter] = useState("");
-	const [search, setSearch] = useState("");
-	const [debouncedSearch, setDebouncedSearch] = useState("");
-	const [overdueOnly, setOverdueOnly] = useState(false);
-	const [selectedIds, setSelectedIds] = useState([]);
+        const [currentPage, setCurrentPage] = useState(1);
+        const [dueDateFilter, setDueDateFilter] = useState("");
+        const [search, setSearch] = useState("");
+        const [debouncedSearch, setDebouncedSearch] = useState("");
+        const [overdueOnly, setOverdueOnly] = useState(false);
+        const [selectedIds, setSelectedIds] = useState([]);
 
-	const [isDialogOpen, setIsDialogOpen] = useState(false);
-	const [selectedLanguage, setSelectedLanguage] = useState("en");
-	const [historyOpen, setHistoryOpen] = useState(false);
-	const [historyBookingId, setHistoryBookingId] = useState(null);
-	const [historyType, setHistoryType] = useState("booking");
+        // 🆕 v2.9.29: Project + Tower filter dropdowns (pahle project, phir tower)
+        const [projects, setProjects] = useState([]);
+        const [selectedProject, setSelectedProject] = useState("");
+        const [projectPage, setProjectPage] = useState(1);
+        const [hasMoreProjects, setHasMoreProjects] = useState(true);
+        const [towers, setTowers] = useState([]);
+        const [towersLoading, setTowersLoading] = useState(false);
+        const [selectedTower, setSelectedTower] = useState("");
 
-	const openBookingHistory = async (bookingId) => {
-		if (!bookingId) {
-			toast.error("Booking reference not found for this installment.");
-			return;
-		}
-		setHistoryOpen(true);
-		setHistoryType("booking");
-		setHistoryBookingId(bookingId);
-		await fetchBookingReminderHistory(bookingId, { page: 1, limit: 20 });
-	};
+        const [isDialogOpen, setIsDialogOpen] = useState(false);
+        const [selectedLanguage, setSelectedLanguage] = useState("en");
+        // 🆕 v2.9.29: two-step dialog — compose -> preview -> send
+        const [dialogStage, setDialogStage] = useState("compose");
+        const [previewData, setPreviewData] = useState([]);
+        const [previewLoading, setPreviewLoading] = useState(false);
+        const [historyOpen, setHistoryOpen] = useState(false);
+        const [historyBookingId, setHistoryBookingId] = useState(null);
+        const [historyType, setHistoryType] = useState("booking");
 
-	const handleHistoryPageChange = (newPage) => {
-		if (historyType === "booking" && historyBookingId) {
-			fetchBookingReminderHistory(historyBookingId, { page: newPage, limit: 20 });
-		}
-	};
+        const openBookingHistory = async (bookingId) => {
+                if (!bookingId) {
+                        toast.error("Booking reference not found for this installment.");
+                        return;
+                }
+                setHistoryOpen(true);
+                setHistoryType("booking");
+                setHistoryBookingId(bookingId);
+                await fetchBookingReminderHistory(bookingId, { page: 1, limit: 20 });
+        };
 
-	const openInstallmentHistory = async (installmentId) => {
-		if (!installmentId) {
-			toast.error("Installment not found.");
-			return;
-		}
-		setHistoryOpen(true);
-		setHistoryType("installment");
-		await fetchInstallmentReminderHistory(installmentId);
-	};
+        const handleHistoryPageChange = (newPage) => {
+                if (historyType === "booking" && historyBookingId) {
+                        fetchBookingReminderHistory(historyBookingId, { page: newPage, limit: 20 });
+                }
+        };
 
-	useEffect(() => {
-		const timer = setTimeout(() => {
-			setDebouncedSearch(search.trim());
-			setCurrentPage(1);
-		}, 400);
-		return () => clearTimeout(timer);
-	}, [search]);
+        const openInstallmentHistory = async (installmentId) => {
+                if (!installmentId) {
+                        toast.error("Installment not found.");
+                        return;
+                }
+                setHistoryOpen(true);
+                setHistoryType("installment");
+                await fetchInstallmentReminderHistory(installmentId);
+        };
 
-	useEffect(() => {
-		fetchDueInstallments({
-			page: currentPage,
-			limit: 10,
-			dueDate: dueDateFilter || undefined,
-			overdue: overdueOnly || undefined,
-			search: debouncedSearch || undefined,
-		});
+        useEffect(() => {
+                const timer = setTimeout(() => {
+                        setDebouncedSearch(search.trim());
+                        setCurrentPage(1);
+                }, 400);
+                return () => clearTimeout(timer);
+        }, [search]);
 
-		setSelectedIds([]);
-	}, [currentPage, dueDateFilter, overdueOnly, debouncedSearch, fetchDueInstallments]);
+        // 🆕 v2.9.29: Projects dropdown load (pagination + Load More support)
+        const fetchProjects = async (pageNo = 1) => {
+                try {
+                        const res = await projectApi.getAll({ page: pageNo, limit: 50 });
+                        if (res.data.success) {
+                                const fetchedProjects =
+                                        res.data.data?.projects ||
+                                        res.data.data?.docs ||
+                                        res.data.data ||
+                                        [];
+                                const pagination = res.data.data?.pagination;
 
-	const handleSelectAll = (checked) => {
-		if (checked) {
-			setSelectedIds(dueInstallments.map((item) => item.installment.id));
-		} else {
-			setSelectedIds([]);
-		}
-	};
+                                if (pageNo === 1) {
+                                        setProjects(fetchedProjects);
+                                } else {
+                                        setProjects((prev) => [...prev, ...fetchedProjects]);
+                                }
 
-	const handleSelectOne = (checked, id) => {
-		if (checked) {
-			setSelectedIds((prev) => [...prev, id]);
-		} else {
-			setSelectedIds((prev) => prev.filter((item) => item !== id));
-		}
-	};
+                                if (pagination && pageNo >= pagination.pages) {
+                                        setHasMoreProjects(false);
+                                } else {
+                                        setHasMoreProjects(true);
+                                }
+                        }
+                } catch (err) {
+                        console.error(err);
+                        toast.error("Failed to load projects");
+                }
+        };
 
-	const handleOpenDialog = () => {
-		if (selectedIds.length === 0) {
-			toast.error("Please select at least one installment.");
-			return;
-		}
-		setIsDialogOpen(true);
-	};
+        // 🆕 v2.9.29: Project select karne par uske towers load karo
+        const fetchTowers = async (projectId) => {
+                if (!projectId) {
+                        setTowers([]);
+                        return;
+                }
+                setTowersLoading(true);
+                try {
+                        const res = await financeApi.getMilestoneTowers(projectId);
+                        setTowers(res.data?.data?.towers || []);
+                } catch (err) {
+                        console.error(err);
+                        toast.error(err.response?.data?.message || "Failed to load towers");
+                        setTowers([]);
+                } finally {
+                        setTowersLoading(false);
+                }
+        };
 
-	const handleConfirmSend = async () => {
-		const success = await sendWhatsAppReminders(selectedIds, selectedLanguage);
+        useEffect(() => {
+                fetchProjects(1);
+        }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-		if (success) {
-			setSelectedIds([]);
-			setIsDialogOpen(false);
-			setSelectedLanguage("en");
+        // Project change → tower dropdown load, purana tower/selection clear
+        useEffect(() => {
+                setSelectedTower("");
+                fetchTowers(selectedProject);
+        }, [selectedProject]); // eslint-disable-line react-hooks/exhaustive-deps
 
-			Swal.fire({
-				icon: "success",
-				title: "Success!",
-				text: "WhatsApp reminders sent successfully.",
-				confirmButtonColor: "#16a34a",
-				timer: 2000,
-				showConfirmButton: false,
-			});
-		}
-	};
+        useEffect(() => {
+                fetchDueInstallments({
+                        page: currentPage,
+                        limit: 10,
+                        dueDate: dueDateFilter || undefined,
+                        overdue: overdueOnly || undefined,
+                        search: debouncedSearch || undefined,
+                        // 🆕 v2.9.29: project + tower filters bhi (search/date ke saath combine)
+                        projectId: selectedProject || undefined,
+                        towerName: selectedTower || undefined,
+                });
 
-	return (
-		<div className="space-y-4">
-			<ExportButtons url="/finance/installments/due" params={{ dueDate: dueDateFilter, overdue: overdueOnly || undefined, search: debouncedSearch }} name="due-installments" />
-			<div className="flex flex-col gap-4 rounded-xl border bg-card p-4 shadow-sm lg:flex-row lg:items-end lg:justify-between">
-				<div className="flex flex-col flex-wrap gap-4 sm:flex-row sm:items-end">
-					<div className="space-y-1.5">
-						<Label>Search</Label>
+                setSelectedIds([]);
+        }, [currentPage, dueDateFilter, overdueOnly, debouncedSearch, selectedProject, selectedTower, fetchDueInstallments]);
 
-						<div className="relative">
-							<Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        const handleSelectAll = (checked) => {
+                if (checked) {
+                        setSelectedIds(dueInstallments.map((item) => item.installment.id));
+                } else {
+                        setSelectedIds([]);
+                }
+        };
 
-							<Input
-								type="text"
-								placeholder="Search client, phone, project..."
-								value={search}
-								onChange={(e) => setSearch(e.target.value)}
-								className="w-full pl-9 sm:w-[240px]"
-							/>
-						</div>
-					</div>
+        const handleSelectOne = (checked, id) => {
+                if (checked) {
+                        setSelectedIds((prev) => [...prev, id]);
+                } else {
+                        setSelectedIds((prev) => prev.filter((item) => item !== id));
+                }
+        };
 
-					<div className="space-y-1.5">
-						<Label>Due Date</Label>
+        const handleOpenDialog = () => {
+                if (selectedIds.length === 0) {
+                        toast.error("Please select at least one installment.");
+                        return;
+                }
+                // 🆕 v2.9.29: har baar compose step se start + purana preview clear
+                setDialogStage("compose");
+                setPreviewData([]);
+                setIsDialogOpen(true);
+        };
 
-						<div className="relative">
-							<Calendar className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        // 🆕 v2.9.29: bhejne se PEHLE preview — backend se har customer ka exact message
+        // (amount arrears ke saath, milestone tracker se). Kuch send nahi hota.
+        const handlePreview = async () => {
+                setPreviewLoading(true);
+                try {
+                        const res = await financeApi.previewWhatsAppReminders({
+                                installmentIds: selectedIds,
+                                language: selectedLanguage,
+                        });
+                        setPreviewData(res.data?.data || []);
+                        setDialogStage("preview");
+                } catch (err) {
+                        toast.error(
+                                err.response?.data?.message || "Failed to build preview",
+                        );
+                } finally {
+                        setPreviewLoading(false);
+                }
+        };
 
-							<Input
-								type="date"
-								value={dueDateFilter}
-								onChange={(e) => {
-									setDueDateFilter(e.target.value);
-									setCurrentPage(1);
-								}}
-								className="w-full pl-9 sm:w-[180px]"
-							/>
-						</div>
-					</div>
+        const handleConfirmSend = async () => {
+                const success = await sendWhatsAppReminders(selectedIds, selectedLanguage, {
+                        page: currentPage,
+                        limit: 10,
+                        dueDate: dueDateFilter || undefined,
+                        overdue: overdueOnly || undefined,
+                        search: debouncedSearch || undefined,
+                        projectId: selectedProject || undefined,
+                        towerName: selectedTower || undefined,
+                });
 
-					<div className="flex items-center gap-2 sm:mb-2">
-						<Checkbox
-							id="overdue"
-							checked={overdueOnly}
-							onCheckedChange={(val) => {
-								setOverdueOnly(val);
-								setCurrentPage(1);
-							}}
-						/>
+                if (success) {
+                        setSelectedIds([]);
+                        setIsDialogOpen(false);
+                        setSelectedLanguage("en");
+                        setDialogStage("compose");
+                        setPreviewData([]);
 
-						<Label
-							htmlFor="overdue"
-							className="cursor-pointer whitespace-nowrap"
-						>
-							Show Overdue Only
-						</Label>
-					</div>
-				</div>
+                        Swal.fire({
+                                icon: "success",
+                                title: "Success!",
+                                text: "WhatsApp reminders sent successfully.",
+                                confirmButtonColor: "#16a34a",
+                                timer: 2000,
+                                showConfirmButton: false,
+                        });
+                }
+        };
 
-				<Button
-					onClick={handleOpenDialog}
-					disabled={selectedIds.length === 0 || loading}
-					className="w-full bg-green-600 text-white hover:bg-green-700 lg:w-auto"
-				>
-					{loading && (
-						<Loader2 className="mr-2 h-4 w-4 animate-spin" />
-					)}
+        return (
+                <div className="space-y-4">
+                        <ExportButtons url="/finance/installments/due" params={{ dueDate: dueDateFilter, overdue: overdueOnly || undefined, search: debouncedSearch, projectId: selectedProject || undefined, towerName: selectedTower || undefined }} name="due-installments" />
+                        <div className="flex flex-col gap-4 rounded-xl border bg-card p-4 shadow-sm lg:flex-row lg:items-end lg:justify-between">
+                                <div className="flex flex-col flex-wrap gap-4 sm:flex-row sm:items-end">
+                                        {/* 🆕 v2.9.29: 1. PROJECT filter dropdown */}
+                                        <div className="space-y-1.5">
+                                                <Label>Project</Label>
 
-					<MessageCircle className="mr-2 h-4 w-4" />
+                                                <Select
+                                                        value={selectedProject}
+                                                        onValueChange={(v) => {
+                                                                setSelectedProject(v);
+                                                                setCurrentPage(1);
+                                                        }}
+                                                >
+                                                        <SelectTrigger className="w-full sm:w-[200px]">
+                                                                <SelectValue placeholder="All projects" />
+                                                        </SelectTrigger>
 
-					Send WhatsApp to Selected ({selectedIds.length})
-				</Button>
-			</div>
+                                                        <SelectContent>
+                                                                {projects.map((p) => (
+                                                                        <SelectItem key={p._id} value={p._id}>
+                                                                                {p.name}
+                                                                        </SelectItem>
+                                                                ))}
 
-			<DueInstallmentsTable
-				dueInstallments={dueInstallments}
-				loading={loading}
-				selectedIds={selectedIds}
-				handleSelectAll={handleSelectAll}
-				handleSelectOne={handleSelectOne}
-				openBookingHistory={openBookingHistory}
-				openInstallmentHistory={openInstallmentHistory}
-				formatINR={formatINR}
-				formatDate={formatDate}
-			/>
+                                                                {hasMoreProjects && (
+                                                                        <div
+                                                                                className="mt-1 w-full cursor-pointer border-t px-2 py-2 text-left text-xs font-medium text-primary hover:bg-muted/60"
+                                                                                onClick={(e) => {
+                                                                                        e.preventDefault();
+                                                                                        e.stopPropagation();
+                                                                                        const nextPage = projectPage + 1;
+                                                                                        setProjectPage(nextPage);
+                                                                                        fetchProjects(nextPage);
+                                                                                }}
+                                                                        >
+                                                                                + Load More Projects
+                                                                        </div>
+                                                                )}
+                                                        </SelectContent>
+                                                </Select>
+                                        </div>
 
-			{duePagination.pages > 1 && (
-				<div className="flex flex-col items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3 shadow-sm sm:flex-row">
-					<p className="text-sm text-muted-foreground">
-						Page {duePagination.page} of {duePagination.pages} · {duePagination.total} total
-					</p>
+                                        {/* 🆕 v2.9.29: 2. TOWER filter dropdown (project select hone par enable) */}
+                                        <div className="space-y-1.5">
+                                                <Label>Tower</Label>
 
-					<div className="flex items-center gap-2">
-						<Button
-							variant="outline"
-							size="sm"
-							onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-							disabled={currentPage === 1 || loading}
-						>
-							<ChevronLeft className="mr-1 h-4 w-4" />
-							Previous
-						</Button>
+                                                <Select
+                                                        value={selectedTower}
+                                                        onValueChange={(v) => {
+                                                                setSelectedTower(v);
+                                                                setCurrentPage(1);
+                                                        }}
+                                                        disabled={!selectedProject || towersLoading || towers.length === 0}
+                                                >
+                                                        <SelectTrigger className="w-full sm:w-[180px]">
+                                                                <SelectValue
+                                                                        placeholder={
+                                                                                !selectedProject
+                                                                                        ? "Select project first"
+                                                                                        : towersLoading
+                                                                                          ? "Loading towers..."
+                                                                                          : towers.length === 0
+                                                                                            ? "No towers"
+                                                                                            : "All towers"
+                                                                        }
+                                                                />
+                                                        </SelectTrigger>
 
-						<Button
-							variant="outline"
-							size="sm"
-							onClick={() => setCurrentPage((p) => Math.min(duePagination.pages, p + 1))}
-							disabled={currentPage === duePagination.pages || loading}
-						>
-							Next
-							<ChevronRight className="ml-1 h-4 w-4" />
-						</Button>
-					</div>
-				</div>
-			)}
+                                                        <SelectContent>
+                                                                {towers.map((t) => (
+                                                                        <SelectItem key={t.towerName} value={t.towerName}>
+                                                                                {t.towerName}
+                                                                        </SelectItem>
+                                                                ))}
+                                                        </SelectContent>
+                                                </Select>
+                                        </div>
 
-			<BulkWhatsAppDialog
-				isDialogOpen={isDialogOpen}
-				setIsDialogOpen={setIsDialogOpen}
-				selectedIds={selectedIds}
-				selectedLanguage={selectedLanguage}
-				setSelectedLanguage={setSelectedLanguage}
-				handleConfirmSend={handleConfirmSend}
-				loading={loading}
-			/>
+                                        <div className="space-y-1.5">
+                                                <Label>Search</Label>
 
-			<ReminderHistoryModal
-				open={historyOpen}
-				onOpenChange={(v) => {
-					setHistoryOpen(v);
-					if (!v) {
-						clearReminderHistory();
-						setHistoryBookingId(null);
-					}
-				}}
-				loading={reminderHistoryLoading}
-				data={reminderHistory}
-				type={historyType}
-				pagination={historyType === "booking" ? reminderHistoryPagination : undefined}
-				onPageChange={historyType === "booking" ? handleHistoryPageChange : undefined}
-			/>
-		</div>
-	);
+                                                <div className="relative">
+                                                        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+
+                                                        <Input
+                                                                type="text"
+                                                                placeholder="Search client, phone, project..."
+                                                                value={search}
+                                                                onChange={(e) => setSearch(e.target.value)}
+                                                                className="w-full pl-9 sm:w-[240px]"
+                                                        />
+                                                </div>
+                                        </div>
+
+                                        <div className="space-y-1.5">
+                                                <Label>Due Date</Label>
+
+                                                <div className="relative">
+                                                        <Calendar className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+
+                                                        <Input
+                                                                type="date"
+                                                                value={dueDateFilter}
+                                                                onChange={(e) => {
+                                                                        setDueDateFilter(e.target.value);
+                                                                        setCurrentPage(1);
+                                                                }}
+                                                                className="w-full pl-9 sm:w-[180px]"
+                                                        />
+                                                </div>
+                                        </div>
+
+                                        <div className="flex items-center gap-2 sm:mb-2">
+                                                <Checkbox
+                                                        id="overdue"
+                                                        checked={overdueOnly}
+                                                        onCheckedChange={(val) => {
+                                                                setOverdueOnly(val);
+                                                                setCurrentPage(1);
+                                                        }}
+                                                />
+
+                                                <Label
+                                                        htmlFor="overdue"
+                                                        className="cursor-pointer whitespace-nowrap"
+                                                >
+                                                        Show Overdue Only
+                                                </Label>
+                                        </div>
+                                </div>
+
+                                <Button
+                                        onClick={handleOpenDialog}
+                                        disabled={selectedIds.length === 0 || loading}
+                                        className="w-full bg-green-600 text-white hover:bg-green-700 lg:w-auto"
+                                >
+                                        {loading && (
+                                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                        )}
+
+                                        <MessageCircle className="mr-2 h-4 w-4" />
+
+                                        Send WhatsApp to Selected ({selectedIds.length})
+                                </Button>
+                        </div>
+
+                        <DueInstallmentsTable
+                                dueInstallments={dueInstallments}
+                                loading={loading}
+                                selectedIds={selectedIds}
+                                handleSelectAll={handleSelectAll}
+                                handleSelectOne={handleSelectOne}
+                                openBookingHistory={openBookingHistory}
+                                openInstallmentHistory={openInstallmentHistory}
+                                formatINR={formatINR}
+                                formatDate={formatDate}
+                        />
+
+                        {duePagination.pages > 1 && (
+                                <div className="flex flex-col items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3 shadow-sm sm:flex-row">
+                                        <p className="text-sm text-muted-foreground">
+                                                Page {duePagination.page} of {duePagination.pages} · {duePagination.total} total
+                                        </p>
+
+                                        <div className="flex items-center gap-2">
+                                                <Button
+                                                        variant="outline"
+                                                        size="sm"
+                                                        onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                                                        disabled={currentPage === 1 || loading}
+                                                >
+                                                        <ChevronLeft className="mr-1 h-4 w-4" />
+                                                        Previous
+                                                </Button>
+
+                                                <Button
+                                                        variant="outline"
+                                                        size="sm"
+                                                        onClick={() => setCurrentPage((p) => Math.min(duePagination.pages, p + 1))}
+                                                        disabled={currentPage === duePagination.pages || loading}
+                                                >
+                                                        Next
+                                                        <ChevronRight className="ml-1 h-4 w-4" />
+                                                </Button>
+                                        </div>
+                                </div>
+                        )}
+
+                        <BulkWhatsAppDialog
+                                isDialogOpen={isDialogOpen}
+                                setIsDialogOpen={setIsDialogOpen}
+                                selectedIds={selectedIds}
+                                selectedLanguage={selectedLanguage}
+                                setSelectedLanguage={setSelectedLanguage}
+                                handleConfirmSend={handleConfirmSend}
+                                loading={loading}
+                                stage={dialogStage}
+                                setStage={setDialogStage}
+                                previewData={previewData}
+                                previewLoading={previewLoading}
+                                onPreview={handlePreview}
+                        />
+
+                        <ReminderHistoryModal
+                                open={historyOpen}
+                                onOpenChange={(v) => {
+                                        setHistoryOpen(v);
+                                        if (!v) {
+                                                clearReminderHistory();
+                                                setHistoryBookingId(null);
+                                        }
+                                }}
+                                loading={reminderHistoryLoading}
+                                data={reminderHistory}
+                                type={historyType}
+                                pagination={historyType === "booking" ? reminderHistoryPagination : undefined}
+                                onPageChange={historyType === "booking" ? handleHistoryPageChange : undefined}
+                        />
+                </div>
+        );
 }

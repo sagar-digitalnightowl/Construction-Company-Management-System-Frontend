@@ -482,7 +482,13 @@ export const useFinance = () => {
         }, []);
 
         // ✅ Updated to accept language parameter and pass it in the payload
-        const sendWhatsAppReminders = async (installmentIds, language = "en") => {
+        // 🆕 v2.9.29: fetchParams — bhejne ke baad list wahi filters (search/date/
+        // project/tower) lagakar refetch hoti hai, warna filter clear ho jata tha
+        const sendWhatsAppReminders = async (
+                installmentIds,
+                language = "en",
+                fetchParams = {},
+        ) => {
                 setLoading(true);
                 try {
                         const res = await financeApi.sendWhatsAppReminders({
@@ -490,7 +496,7 @@ export const useFinance = () => {
                                 language,
                         });
                         // toast.success(res.data?.message || "WhatsApp reminders processing started!");
-                        await fetchDueInstallments();
+                        await fetchDueInstallments(fetchParams);
                         return true;
                 } catch (err) {
                         toast.error(

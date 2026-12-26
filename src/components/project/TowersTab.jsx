@@ -144,23 +144,29 @@ function FlatFormDialog({ open, onOpenChange, flat, onSave }) {
               />
             </div>
             <div>
-              <Label>Bedrooms</Label>
+              <Label>
+                Bedrooms{" "}
+                <span className="text-xs text-muted-foreground">(0 = Shop/NA)</span>
+              </Label>
               <Input
                 type="number"
                 value={form.bedrooms}
                 onChange={(e) => setForm({ ...form, bedrooms: e.target.value })}
-                placeholder="e.g., 2"
+                placeholder="e.g., 2 (0 for Shop)"
               />
             </div>
             <div>
-              <Label>Bathrooms</Label>
+              <Label>
+                Bathrooms/Washroom{" "}
+                <span className="text-xs text-muted-foreground">(0 = Shop/NA)</span>
+              </Label>
               <Input
                 type="number"
                 value={form.bathrooms}
                 onChange={(e) =>
                   setForm({ ...form, bathrooms: e.target.value })
                 }
-                placeholder="e.g., 1"
+                placeholder="e.g., 1 (0 for Shop)"
               />
             </div>
             <div>
@@ -473,8 +479,10 @@ function AddTowerDialog({ open, onOpenChange, onSave }) {
                                   {flat.flatNumber}
                                 </span>
                                 <span className="text-xs text-muted-foreground ml-2">
-                                  {flat.bedrooms} BHK · {flat.area} sqft ·{" "}
-                                  {formatINR(flat.price)}
+                                  {flat.bedrooms
+                                    ? `${flat.bedrooms} BHK · `
+                                    : ""}
+                                  {flat.area} sqft · {formatINR(flat.price)}
                                 </span>
                               </div>
                               <div className="flex gap-1">
@@ -626,8 +634,10 @@ function AddFloorDialog({ open, onOpenChange, tower, onSave }) {
                           {flat.flatNumber}
                         </span>
                         <span className="text-xs text-muted-foreground ml-2">
-                          {flat.bedrooms} BHK · {flat.area} sqft ·{" "}
-                          {formatINR(flat.price)}
+                          {flat.bedrooms
+                            ? `${flat.bedrooms} BHK · `
+                            : ""}
+                          {flat.area} sqft · {formatINR(flat.price)}
                         </span>
                       </div>
                       <div className="flex gap-1">
@@ -1136,10 +1146,14 @@ export function TowersTab({ projectId }) {
                                                         {flat.area} sqft
                                                       </td>
                                                       <td className="px-2 py-1">
-                                                        {flat.bedrooms}
+                                                        {flat.bedrooms > 0
+                                                          ? flat.bedrooms
+                                                          : "-"}
                                                       </td>
                                                       <td className="px-2 py-1">
-                                                        {flat.bathrooms}
+                                                        {flat.bathrooms > 0
+                                                          ? flat.bathrooms
+                                                          : "-"}
                                                       </td>
                                                       <td className="px-2 py-1">
                                                         {/* {formatINR(flat.price)} */}

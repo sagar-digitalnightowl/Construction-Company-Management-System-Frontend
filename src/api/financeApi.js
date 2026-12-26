@@ -86,6 +86,11 @@ export const financeApi = {
         sendWhatsAppReminders: (data) =>
                 api.post("/finance/reminders/whatsapp/send", data),
 
+        // 🆕 v2.9.29: PREVIEW — send se pehle har customer ka EXACT message dekho
+        // (kuch send nahi hota). data: { installmentIds: [], language: "en"|"hi" }
+        previewWhatsAppReminders: (data) =>
+                api.post("/finance/reminders/whatsapp/preview", data),
+
         // =========================
         // EXPENSE REPORTING
         // =========================
