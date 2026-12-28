@@ -171,7 +171,7 @@ export function DueInstallmentsTable({
                                                                                                 ) : (
                                                                                                         <MessageCircle className="mr-1.5 h-3.5 w-3.5" />
                                                                                                 )}
-                                                                                                {isSending ? "Sending..." : "Send WhatsApp"}
+                                                                                                {isSending ? "Sending..." : "Send"}
                                                                                         </Button>
                                                                                 </TableCell>
                                                                         </TableRow>

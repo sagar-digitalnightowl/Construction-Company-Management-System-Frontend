@@ -484,16 +484,20 @@ export const useFinance = () => {
         // ✅ Updated to accept language parameter and pass it in the payload
         // 🆕 v2.9.29: fetchParams — bhejne ke baad list wahi filters (search/date/
         // project/tower) lagakar refetch hoti hai, warna filter clear ho jata tha
+        // 🆕 v2.9.31: milestone (optional) — Milestone dropdown se chuna hua milestone,
+        // backend use {{5}} me daalta hai (undefined = auto/tracker wala)
         const sendWhatsAppReminders = async (
                 installmentIds,
                 language = "en",
                 fetchParams = {},
+                milestone,
         ) => {
                 setLoading(true);
                 try {
                         const res = await financeApi.sendWhatsAppReminders({
                                 installmentIds,
                                 language,
+                                ...(milestone ? { milestone } : {}),
                         });
                         // toast.success(res.data?.message || "WhatsApp reminders processing started!");
                         await fetchDueInstallments(fetchParams);
